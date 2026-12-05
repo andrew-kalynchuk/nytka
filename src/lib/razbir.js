@@ -60,3 +60,54 @@ export async function createCase({ question, level, frame }) {
   await db.cases.add(c)
   return c
 }
+
+// ---------- Крок 2: п'ять лінз ----------
+export const LENSES = [
+  { key: 'perls', roman: 'I', author: 'Фріц Перлз', book: 'Гештальт-терапія дослівно', tagLabel: 'Незавершене' },
+  { key: 'berne', roman: 'II', author: 'Ерік Берн', book: 'Ігри, в які грають люди', tagLabel: 'Гра' },
+  { key: 'kahneman', roman: 'III', author: 'Деніел Канеман', book: 'Мислення швидке й повільне', tagLabel: 'Викривлення' },
+  { key: 'cialdini', roman: 'IV', author: 'Роберт Чалдіні', book: 'Психологія впливу', tagLabel: 'Важіль впливу' },
+  { key: 'frankl', roman: 'V', author: 'Віктор Франкл', book: 'Людина в пошуках справжнього сенсу', tagLabel: 'Сенс' },
+]
+
+const lensObj = (tagDesc) => ({
+  type: 'OBJECT',
+  properties: {
+    tag: { type: 'STRING', description: tagDesc },
+    insight: { type: 'STRING', description: 'Що ця лінза показує в ситуації людини: 2–3 речення, конкретно, без загальників' },
+    sting: { type: 'STRING', description: 'Одна гостра фраза в заданому тоні' },
+  },
+  required: ['tag', 'insight', 'sting'],
+  propertyOrdering: ['tag', 'insight', 'sting'],
+})
+
+const LENS_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    perls: lensObj('Назва незавершеного гештальту або того, чого людина уникає відчути (2–5 слів)'),
+    berne: lensObj('Назва психологічної гри за Берном і роль людини в трикутнику Жертва / Рятівник / Переслідувач, напр. «Так, але… — Жертва»'),
+    kahneman: lensObj('Назва когнітивного викривлення: катастрофізація, ефект прожектора, неприйняття втрат, ефект якоря тощо'),
+    cialdini: lensObj('Який принцип впливу тисне на людину або яким вона тисне на себе: соціальний доказ, авторитет, взаємність, дефіцит, послідовність, симпатія'),
+    frankl: lensObj('Сенс або цінність, заради якої варто діяти (2–5 слів)'),
+    summary: { type: 'STRING', description: 'Одне речення, що зводить усі п\'ять лінз докупи' },
+  },
+  required: ['perls', 'berne', 'kahneman', 'cialdini', 'frankl', 'summary'],
+  propertyOrdering: ['perls', 'berne', 'kahneman', 'cialdini', 'frankl', 'summary'],
+}
+
+export async function lensQuestion({ question, realQuestion, frame, level }) {
+  const lv = LEVELS[level] || LEVELS[2]
+  const prompt = [
+    `Початкове питання: «${question}»`,
+    `Справжнє питання (людина підтвердила): «${realQuestion}»`,
+    frame ? `Що вже видно: уникає відчути — ${frame.avoided}; тут і зараз — ${frame.hereAndNow}; незавершене — ${frame.unfinished}` : '',
+    'Подивись на це через п\'ять лінз — кожна за ідеями свого автора, без цитат із книжок:',
+    '1) Перлз — незавершений гештальт, уникання, відповідальність за вибір;',
+    '2) Берн — психологічна гра і роль у трикутнику Жертва/Рятівник/Переслідувач;',
+    '3) Канеман — швидке мислення (Система 1) і конкретне когнітивне викривлення;',
+    '4) Чалдіні — принцип впливу, який тисне ззовні або яким людина тисне на себе (темна психологія: маніпуляції, самоманіпуляції);',
+    '5) Франкл — сенс і свобода обрати ставлення.',
+    'Кожна лінза має сказати щось НОВЕ, а не повторювати інші.',
+  ].filter(Boolean).join('\n')
+  return generateJSON({ system: `${BASE}\n\nТон: ${lv.tone}`, prompt, schema: LENS_SCHEMA, temperature: 0.85 })
+}

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getSetting, setSetting } from '../db.js'
-import { LEVELS, frameQuestion, createCase } from '../lib/razbir.js'
+import { LEVELS, LENSES, frameQuestion, createCase, lensQuestion } from '../lib/razbir.js'
 import { toast } from '../store.js'
 import { IBack, ITrash, IArrowR } from '../ui/Icons.jsx'
 import { T, spring } from '../ui/motion.js'
@@ -45,7 +45,7 @@ export function Razbir({ tabs }) {
                         <span className="cq">{c.realQuestion}</span>
                         <span className="corig">{c.question}</span>
                       </span>
-                      <span className={`cstage ${c.stage}`}>{c.stage === 'framing' ? 'чернетка' : 'питання прийнято'}</span>
+                      <span className={`cstage ${c.stage}`}>{c.stage === 'framing' ? 'чернетка' : c.stage === 'lenses' ? 'п\'ять лінз' : 'питання прийнято'}</span>
                     </button>
                   ))}
                 </div>
@@ -246,12 +246,93 @@ function CaseView({ c, n, onBack }) {
               {err && <div className="chaterr" style={{ marginTop: 12 }}>{err}</div>}
             </>
           ) : (
-            <div className="rz-next">
-              <b>Питання прийнято.</b> Наступний крок — п'ять лінз: Перлз, Берн, Канеман, Чалдіні, Франкл. Зробимо його далі.
-            </div>
+            <Lenses c={c} save={save} />
           )}
         </motion.div>
       </div>
+    </div>
+  )
+}
+
+function Lenses({ c, save }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const L = c.lenses
+  const marks = c.lensMarks || {}
+
+  async function run() {
+    setBusy(true)
+    setErr(null)
+    try {
+      const lenses = await lensQuestion({ question: c.question, realQuestion: c.realQuestion, frame: c.frame, level: c.level })
+      await save({ lenses, lensMarks: {}, stage: 'lenses' })
+    } catch (e) {
+      setErr(e.message || 'Не вийшло')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const mark = (k, v) => save({ lensMarks: { ...marks, [k]: marks[k] === v ? null : v } })
+  const hits = LENSES.filter((l) => marks[l.key] === 'hit').length
+
+  if (!L) {
+    return (
+      <div className="lens-start">
+        <span className="rz-label small accent">Крок 2</span>
+        <p className="lens-start-title">П'ять лінз</p>
+        <p className="lens-start-text">Те саме питання очима Перлза, Берна, Канемана, Чалдіні й Франкла. Кожна лінза бачить своє.</p>
+        <div className="lens-authors">{LENSES.map((l) => <span key={l.key}><i>{l.roman}</i>{l.author}</span>)}</div>
+        <button className="btn primary" onClick={run} disabled={busy} data-cursor="лінзи">
+          {busy ? <><Spinner /> Наводжу лінзи…</> : 'Відкрити п\'ять лінз'}
+        </button>
+        {err && <div className="chaterr" style={{ marginTop: 12 }}>{err}</div>}
+      </div>
+    )
+  }
+
+  return (
+    <div className="lenses">
+      <span className="rz-label small accent">Крок 2 · п'ять лінз</span>
+      {LENSES.map((l, i) => {
+        const v = L[l.key]
+        if (!v) return null
+        return (
+          <motion.article
+            key={l.key}
+            className={`lens ${marks[l.key] || ''}`}
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...spring(480, 0.12), delay: 0.1 + i * 0.12 }}
+          >
+            <header className="lens-head">
+              <span className="lens-roman">{l.roman}</span>
+              <span className="lens-who">
+                <b>{l.author}</b>
+                <i>{l.book}</i>
+              </span>
+            </header>
+            <span className="lens-tag"><small>{l.tagLabel}</small>{v.tag}</span>
+            <p className="lens-insight">{v.insight}</p>
+            <p className="lens-sting">{v.sting}</p>
+            <div className="lens-marks">
+              <button className={`chip ${marks[l.key] === 'hit' ? 'on' : ''}`} onClick={() => mark(l.key, 'hit')}>Влучило</button>
+              <button className={`chip soft ${marks[l.key] === 'miss' ? 'on' : ''}`} onClick={() => mark(l.key, 'miss')}>Мимо</button>
+            </div>
+          </motion.article>
+        )
+      })}
+      {L.summary && (
+        <motion.div className="lens-sum" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}>
+          <span className="rz-label small">Разом</span>
+          <p>{L.summary}</p>
+        </motion.div>
+      )}
+      <div className="row" style={{ marginTop: 14 }}>
+        <button className="btn small" onClick={run} disabled={busy}>{busy ? <Spinner /> : 'Навести ще раз'}</button>
+        <span className="rz-hint">{hits ? `Влучило: ${hits} з 5. Наступний крок — мозковий штурм.` : 'Познач, що влучило, — це піде в мозковий штурм.'}</span>
+      </div>
+      {err && <div className="chaterr" style={{ marginTop: 12 }}>{err}</div>}
     </div>
   )
 }
