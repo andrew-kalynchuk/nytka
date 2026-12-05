@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getSetting, setSetting } from '../db.js'
+import { IArrowR, IPlus } from './Icons.jsx'
 
 // Номер «випуску» = день року
 export function issueNo(d = new Date()) {
@@ -79,31 +80,95 @@ export function Intention() {
   const key = 'intent:' + dayKey()
   const saved = useLiveQuery(() => getSetting(key, ''), [key])
   const [val, setVal] = useState(null)
+  const [focus, setFocus] = useState(false)
   useEffect(() => {
     if (saved !== undefined && val === null) setVal(saved)
   }, [saved, val])
+  const filled = !!(val && val.trim())
   return (
-    <div className="intent">
+    <label className={`intent ${focus ? 'focus' : ''} ${filled ? 'filled' : ''}`}>
       <span className="ed-label">Намір дня</span>
-      <input
-        className="intent-input"
-        value={val ?? ''}
-        placeholder="сьогодні я стаю кращим, бо…"
-        maxLength={90}
-        onChange={(e) => setVal(e.target.value)}
-        onBlur={() => setSetting(key, (val || '').trim())}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      />
-    </div>
+      <span className="intent-box">
+        <span className="intent-pen" aria-hidden="true">✎</span>
+        <input
+          className="intent-input"
+          value={val ?? ''}
+          placeholder="торкнись і напиши, ким стаєш сьогодні"
+          maxLength={90}
+          onFocus={() => setFocus(true)}
+          onChange={(e) => setVal(e.target.value)}
+          onBlur={() => (setFocus(false), setSetting(key, (val || '').trim()))}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+      </span>
+      <span className="intent-hint">{filled ? 'збережено на сьогодні' : 'один рядок — твій курс на день'}</span>
+    </label>
   )
 }
 
-export function EdEmpty({ title, text, onClick }) {
+// «Зміст випуску» — головні дії великими пунктами
+export function Contents({ items }) {
+  return (
+    <nav className="contents" aria-label="Зміст">
+      <span className="ed-label">Зміст випуску</span>
+      {items.map((it, i) => (
+        <motion.button
+          key={it.title}
+          className={`toc ${it.primary ? 'primary' : ''}`}
+          onClick={it.onClick}
+          data-cursor={it.cursor}
+          initial={{ opacity: 0, x: -12 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ type: 'spring', visualDuration: 0.45, bounce: 0.15, delay: 0.15 + i * 0.07 }}
+          whileTap={{ scale: 0.98 }}
+        >
+          <span className="toc-n">{String(i + 1).padStart(2, '0')}</span>
+          <span className="toc-body">
+            <span className="toc-title">{it.title}{it.badge ? <i className="toc-badge">{it.badge}</i> : null}</span>
+            <span className="toc-desc">{it.desc}</span>
+          </span>
+          <span className="toc-go" aria-hidden="true">{it.primary ? <IPlus size={20} /> : <IArrowR size={18} />}</span>
+        </motion.button>
+      ))}
+    </nav>
+  )
+}
+
+// Підказка для першого запуску
+export function Guide() {
+  const seen = useLiveQuery(() => getSetting('guideSeen', false), [])
+  if (seen !== false) return null
+  const steps = [
+    ['＋', 'Записуй одним рядком', '«здати звіт 12 грудня» стане дедлайном, а думка без дати впаде у Вхідні.'],
+    ['∞', 'Розплутуй думки', 'Думку з Вхідних перетягни в Ланцюжок: питання → факти → висновок → дія.'],
+    ['Я', 'Питай ШІ', 'Розбір бере одне питання і розкладає його по поличках. Жорсткість обираєш сам.'],
+  ]
+  return (
+    <motion.section className="guide" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ type: 'spring', visualDuration: 0.5, bounce: 0.15 }}>
+      <div className="guide-head">
+        <span className="guide-kicker">Як читати цей випуск</span>
+        <span className="guide-title">Три рухи — і ти в темі.</span>
+      </div>
+      <ol className="guide-steps">
+        {steps.map(([g, t, d]) => (
+          <li key={t}>
+            <span className="guide-glyph">{g}</span>
+            <span><b>{t}</b><span>{d}</span></span>
+          </li>
+        ))}
+      </ol>
+      <button className="btn guide-ok" onClick={() => setSetting('guideSeen', true)}>Зрозуміло</button>
+    </motion.section>
+  )
+}
+
+export function EdEmpty({ title, text, onClick, cta }) {
   const Tag = onClick ? 'button' : 'div'
   return (
-    <Tag className="ed-empty" onClick={onClick}>
+    <Tag className={`ed-empty ${onClick ? 'tappable' : ''}`} onClick={onClick}>
       <span className="ed-empty-title">{title}</span>
       {text && <span className="ed-empty-text">{text}</span>}
+      {onClick && <span className="ed-cta"><IPlus size={15} /> {cta || 'Записати'}</span>}
     </Tag>
   )
 }

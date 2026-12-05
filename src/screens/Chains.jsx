@@ -68,7 +68,7 @@ export function Chains() {
         {open.length ? (
           <div className="list">{open.map((c) => <ChainCard key={c.id} c={c} onOpen={() => openChain(c.id)} />)}</div>
         ) : (
-          <EdEmpty title="Жодного вузла." text="Почни з думки у Вхідних або натисни «Новий»." onClick={newChain} />
+          <EdEmpty title="Жодного вузла." text="Почни з думки у Вхідних або натисни «Новий»." onClick={newChain} cta="Новий ланцюжок" />
         )}
       </section>
       {resolved.length > 0 && (

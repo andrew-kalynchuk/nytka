@@ -111,7 +111,8 @@ export default function App() {
             ))}
           </nav>
           <motion.button className={`fab ${screen === 'ai' && !chainId ? 'fab-hidden' : ''}`} onClick={() => set({ captureOpen: true })} whileTap={{ scale: 0.92 }} aria-label="Швидкий запис">
-            <IPlus size={26} />
+            <IPlus size={22} />
+            <span className="fab-label">Записати</span>
           </motion.button>
         </div>
         <QuickCapture />
@@ -130,6 +131,7 @@ function NavIcon({ k, Icon, size = 20 }) {
   return (
     <motion.span
       key={bump}
+      className="navicon"
       style={{ display: 'inline-grid' }}
       initial={bump ? { scale: 1.45 } : false}
       animate={{ scale: 1 }}

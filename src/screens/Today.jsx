@@ -7,7 +7,7 @@ import { MomentCard, setDone } from '../ui/MomentCard.jsx'
 import { useTagMap, useChainByMoment, useChains } from '../hooks.js'
 import { IGear } from '../ui/Icons.jsx'
 import { ChainCard } from './Chains.jsx'
-import { issueNo, lineOfDay, ThreadArt, Intention, EdEmpty } from '../ui/Editorial.jsx'
+import { issueNo, lineOfDay, ThreadArt, Intention, EdEmpty, Contents, Guide } from '../ui/Editorial.jsx'
 import { spring } from '../ui/motion.js'
 
 const rise = (i) => ({
@@ -63,7 +63,7 @@ export function Today() {
         <span>Щоденник</span>
         <span className="sep hide-sm">/</span>
         <span className="hide-sm">Розбір</span>
-        <span className="mh-right">№ {issueNo(d)} · {monthYear.format(d).replace(' р.', '')}</span>
+        <span className="mh-right">№ {issueNo(d)}<span className="hide-sm"> · {monthYear.format(d).replace(' р.', '')}</span></span>
         <button className="iconbtn mobile-only" onClick={() => set({ settingsOpen: true })} aria-label="Дані й налаштування"><IGear size={18} /></button>
       </motion.div>
 
@@ -72,6 +72,17 @@ export function Today() {
         <ThreadArt className="hero-art" />
         <motion.p className="hero-dek" {...rise(2)}>{lineOfDay(d)}</motion.p>
       </div>
+
+      <Guide />
+
+      <Contents
+        items={[
+          { title: 'Записати', desc: 'Дедлайн, подія чи думка — одним рядком', onClick: () => set({ captureOpen: true }), primary: true, cursor: 'запис' },
+          { title: 'Вхідні', desc: inboxCount ? 'Думки, що чекають розбору' : 'Тут збираються думки без дати', badge: inboxCount || null, onClick: () => go('inbox'), cursor: 'відкрити' },
+          { title: 'Розбір з ШІ', desc: 'Одне питання — розкладене по поличках', onClick: () => go('ai'), cursor: 'розбір' },
+          { title: 'Таймлайн', desc: 'Увесь місяць на одній сторінці', onClick: () => go('timeline'), cursor: 'відкрити' },
+        ]}
+      />
 
       <div className="ed-grid">
         {/* Ліва колонка: головне і дедлайни */}
@@ -83,6 +94,7 @@ export function Today() {
                 title="Жодних пожеж."
                 text="Запиши те, що справді важливо: «здати звіт 12 грудня»."
                 onClick={() => set({ captureOpen: true })}
+                cta="Додати дедлайн"
               />
             )}
           </motion.section>
@@ -103,7 +115,7 @@ export function Today() {
                 {todays.map((m) => <MomentCard key={m.id} m={m} now={now} tagMap={tagMap} chainId={chainBy[m.id]} showDate={false} />)}
               </div>
             ) : (
-              <EdEmpty title="Вільний день." text="Простір, щоб зробити одну річ добре." />
+              <EdEmpty title="Вільний день." text="Простір, щоб зробити одну річ добре." onClick={() => set({ captureOpen: true, captureText: 'сьогодні о ' })} cta="Додати подію" />
             )}
           </motion.section>
 
@@ -126,8 +138,8 @@ export function Today() {
           <motion.div className="ed-block" {...rise(5)}>
             <span className="ed-label">Тиждень у цифрах</span>
             <div className="stats">
-              <Stat n={doneWeek} label="виконано за 7 днів" />
-              <Stat n={active.length} label="активних дедлайнів" />
+              <Stat n={doneWeek} label="виконано за 7 днів" onClick={() => go('timeline')} />
+              <Stat n={active.length} label="активних дедлайнів" onClick={() => go('timeline')} />
               <Stat n={inboxCount ?? 0} label="думок у Вхідних" onClick={() => go('inbox')} />
               <Stat n={(casesCount ?? 0) + resolvedWeek} label="розборів і висновків" onClick={() => go('ai')} />
             </div>
@@ -140,7 +152,7 @@ export function Today() {
                 {openChains.slice(0, 4).map((c) => <ChainCard key={c.id} c={c} onOpen={() => openChain(c.id)} />)}
               </div>
             ) : (
-              <EdEmpty title="У голові тихо." text="Або ще не записано. Думки без дати падають у Вхідні." />
+              <EdEmpty title="У голові тихо." text="Або ще не записано. Думки без дати падають у Вхідні." onClick={() => go('chains')} cta="Новий ланцюжок" />
             )}
           </motion.div>
 
@@ -180,6 +192,7 @@ function Stat({ n, label, onClick }) {
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag className="stat" onClick={onClick}>
+      {onClick && <span className="stat-go" aria-hidden="true">↗</span>}
       <span className="stat-n">{n}</span>
       <span className="stat-l">{label}</span>
     </Tag>

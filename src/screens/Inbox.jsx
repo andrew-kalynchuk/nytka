@@ -55,7 +55,7 @@ export function Inbox() {
       </div>
       <p className="dek">Усе, що крутиться в голові. Розберемо, коли буде сила.</p>
       {thoughts.length === 0 ? (
-        <EdEmpty title="Тиша." text="Тут з'являються думки без дати. Запиши ту, що не відпускає." onClick={() => set({ captureOpen: true })} />
+        <EdEmpty title="Тиша." text="Тут з'являються думки без дати. Запиши ту, що не відпускає." onClick={() => set({ captureOpen: true })} cta="Записати думку" />
       ) : (
         <motion.div className="list" layout>
           <AnimatePresence initial={false}>

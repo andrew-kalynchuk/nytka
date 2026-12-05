@@ -720,3 +720,84 @@ button.stat:hover .stat-n { color: var(--accent); }
   .bd-mark { font-size: 320px; bottom: calc(var(--nav-h) + var(--safe-b) - 50px); }
 }
 @media (max-width: 1180px) and (min-width: 820px) { .bd-barcode { display: none; } }
+
+/* =====================================================================
+   ЯСНІСТЬ: що натискати — видно з першого погляду
+   ===================================================================== */
+:root { --nav-bg: rgba(11, 10, 11, 0.97); }
+:root[data-theme='paper'] { --nav-bg: rgba(243, 240, 234, 0.97); }
+.bd-crop.tl, .bd-crop.tr { top: calc(14px + var(--safe-t)); }
+
+/* Нижня панель: активний пункт — винна пігулка */
+.navbtn .navdot { display: none; }
+.navbtn .navicon { padding: 4px 16px; border-radius: 999px; transition: background 0.25s, color 0.25s; }
+.navbtn.active .navicon { background: var(--accent-soft); color: var(--accent); }
+.navbtn.active { color: var(--text); font-weight: 800; }
+
+/* Кнопка запису з підписом */
+.fab { width: auto; height: 54px; padding: 0 22px 0 18px; border-radius: 999px; gap: 8px; display: flex; align-items: center; font-weight: 800; font-size: 15px; letter-spacing: 0.01em; }
+.fab-label { white-space: nowrap; }
+
+/* Зміст випуску */
+.contents { margin: 0 0 34px; }
+.toc {
+  position: relative; display: flex; align-items: center; gap: 16px; width: 100%; text-align: left;
+  padding: 16px 4px; border-bottom: 1px solid var(--border); transition: background 0.25s, padding 0.3s;
+}
+.toc:first-of-type { border-top: 1px solid var(--text); }
+.toc:hover { background: linear-gradient(90deg, var(--accent-soft), transparent 70%); padding-left: 12px; }
+.toc-n { font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--accent); width: 30px; flex-shrink: 0; }
+.toc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.toc-title { font-family: var(--serif); font-size: clamp(22px, 4.8vw, 28px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; display: flex; align-items: center; gap: 10px; }
+.toc-desc { font-size: 13.5px; color: var(--text-2); }
+.toc-badge { font-family: var(--font); font-style: normal; font-size: 12px; font-weight: 800; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); display: inline-grid; place-items: center; letter-spacing: 0; }
+.toc-go { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border-2); color: var(--text); transition: transform 0.35s cubic-bezier(.2,.9,.25,1.3), background 0.25s, color 0.25s, border-color 0.25s; }
+.toc:hover .toc-go, .toc:active .toc-go { transform: translateX(4px) rotate(-45deg); background: var(--text); color: var(--bg); border-color: var(--text); }
+.toc.primary .toc-go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 22px var(--accent-soft); }
+.toc.primary:hover .toc-go { transform: rotate(90deg); background: var(--accent); }
+.toc.primary .toc-title { color: var(--accent); }
+
+/* Порожні стани з явною кнопкою */
+.ed-empty.tappable { cursor: pointer; }
+.ed-cta {
+  align-self: flex-start; margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 11px;
+  border-radius: 999px; border: 1.5px solid var(--accent); color: var(--accent); font-size: 13.5px; font-weight: 800;
+  transition: background 0.25s, color 0.25s;
+}
+.ed-empty.tappable:hover .ed-cta, .ed-empty.tappable:active .ed-cta { background: var(--accent); color: var(--accent-ink); }
+
+/* Намір дня — помітне поле */
+.intent { display: flex; flex-direction: column; cursor: text; }
+.intent-box { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--surface); border: 1.5px dashed var(--border-2); transition: border-color 0.25s, background 0.25s, box-shadow 0.25s; }
+.intent.focus .intent-box { border-style: solid; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.intent.filled .intent-box { border-style: solid; border-color: var(--border); background: transparent; }
+.intent-pen { font-size: 20px; color: var(--accent); flex-shrink: 0; }
+.intent .intent-input { border-bottom: 0; padding: 0; font-size: clamp(22px, 5.6vw, 27px); }
+.intent-hint { margin-top: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.intent.filled .intent-hint { color: var(--accent); }
+
+/* Цифри тижня — теж кнопки */
+.stat { position: relative; }
+.stat-go { position: absolute; top: 12px; right: 10px; font-size: 14px; color: var(--muted); transition: color 0.2s, transform 0.3s; }
+button.stat:hover .stat-go { color: var(--accent); transform: translate(2px, -2px); }
+
+/* Перший запуск: інвертована картка */
+.guide { margin: 0 0 30px; padding: 22px 20px 20px; border-radius: 22px; background: var(--text); color: var(--bg); position: relative; overflow: hidden; }
+.guide::after { content: ''; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: var(--chameleon); background-size: 200% 200%; opacity: 0.55; filter: blur(2px); }
+.guide-head { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.guide-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; opacity: 0.7; }
+.guide-title { font-family: var(--serif); font-size: clamp(24px, 6vw, 32px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.guide-steps { position: relative; z-index: 1; list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; }
+@media (min-width: 900px) { .guide-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.guide-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.guide-steps li > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; line-height: 1.4; opacity: 0.85; }
+.guide-steps b { font-size: 15px; opacity: 1; }
+.guide-glyph { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-family: var(--serif); font-size: 18px; font-weight: 700; }
+.guide-ok { position: relative; z-index: 1; background: var(--bg); color: var(--text); border-color: var(--bg); }
+.guide-ok:hover { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+@media (min-width: 820px) { .fab { display: none; } }
+.bd-barcode { display: none; }
+.bottomnav { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.masthead { flex-wrap: nowrap; }
+.masthead > span { white-space: nowrap; }
