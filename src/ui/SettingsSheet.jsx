@@ -4,6 +4,7 @@ import { Sheet } from './Sheet.jsx'
 import { db, exportAll, importAll, getSetting, setSetting } from '../db.js'
 import { set, useStore, toast, setTheme } from '../store.js'
 import { IDownload, IUpload } from './Icons.jsx'
+import { checkOta, WEB_VERSION } from '../ota.js'
 
 let installEvent = null
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -106,6 +107,11 @@ function Body() {
           <button className="btn" onClick={async () => { await installEvent.prompt(); installEvent = null; setCanInstall(false) }}>Встановити Нитку як застосунок</button>
         </>
       )}
+      <h2 style={{ marginTop: 22 }}>Оновлення</h2>
+      <div className="row">
+        <span style={{ color: 'var(--text-2)', fontSize: 14, flex: 1 }}>Версія <b>{WEB_VERSION}</b>. Нові версії підтягуються самі при запуску.</span>
+        <button className="btn small" onClick={() => checkOta(true)}>Перевірити зараз</button>
+      </div>
       <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 18 }}>
         Клавіші на ноутбуці: <kbd>N</kbd> — швидкий запис, <kbd>/</kbd> — пошук, <kbd>1</kbd>–<kbd>6</kbd> — екрани, <kbd>Esc</kbd> — закрити.
       </p>

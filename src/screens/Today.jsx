@@ -7,7 +7,7 @@ import { MomentCard, setDone } from '../ui/MomentCard.jsx'
 import { useTagMap, useChainByMoment, useChains } from '../hooks.js'
 import { IGear } from '../ui/Icons.jsx'
 import { ChainCard } from './Chains.jsx'
-import { issueNo, lineOfDay, ThreadArt, Intention, EdEmpty, Contents, Guide } from '../ui/Editorial.jsx'
+import { issueNo, lineOfDay, ThreadArt, Intention, EdEmpty, Contents, Guide, Prophecy } from '../ui/Editorial.jsx'
 import { spring } from '../ui/motion.js'
 
 const rise = (i) => ({
@@ -159,6 +159,8 @@ export function Today() {
           <motion.p className="ed-script" {...rise(7)}>стань трохи кращим</motion.p>
         </aside>
       </div>
+
+      <Prophecy needLift={active.some((m) => m.date < now) || (doneWeek === 0 && active.length > 0) || (inboxCount ?? 0) >= 5} />
 
       <div className="colophon">
         <span>Маленькі кроки · великі зміни</span>

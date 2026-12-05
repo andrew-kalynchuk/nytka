@@ -40,6 +40,12 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../Nytka.apk
 
+      - name: Живе оновлення (zip інтерфейсу + ota.json)
+        run: |
+          cd dist && zip -qr ../web.zip . && cd ..
+          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"url\":\"https://github.com/${{ github.repository }}/releases/download/latest/web.zip\"}" > ota.json
+          cat ota.json
+
       - name: Реліз latest
         uses: softprops/action-gh-release@v2
         with:
@@ -47,6 +53,10 @@ jobs:
           name: Нитка (остання збірка)
           body: |
             Збірка №${{ github.run_number }} з коміту ${{ github.sha }}.
-            На телефоні: завантаж Nytka.apk → відкрий → дозволь встановлення з цього джерела → Встановити.
-          files: Nytka.apk
+            Версія 1.0.${{ github.run_number }}. Програма підтягує оновлення інтерфейсу сама (web.zip).
+            APK потрібен лише для першого встановлення або коли змінюється нативна частина.
+          files: |
+            Nytka.apk
+            web.zip
+            ota.json
           make_latest: true

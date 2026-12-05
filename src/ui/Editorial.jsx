@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getSetting, setSetting } from '../db.js'
 import { IArrowR, IPlus } from './Icons.jsx'
@@ -170,5 +170,79 @@ export function EdEmpty({ title, text, onClick, cta }) {
       {text && <span className="ed-empty-text">{text}</span>}
       {onClick && <span className="ed-cta"><IPlus size={15} /> {cta || 'Записати'}</span>}
     </Tag>
+  )
+}
+
+// ---------- Передбачення дня ----------
+// «Світлі» — коли все йде; «підйомні» — коли треба встати й зробити
+const BRIGHT = [
+  'Сьогодні одна дрібна дія відчинить двері, яких ти навіть не помічав.',
+  'Хтось сьогодні помітить твою силу раніше, ніж ти сам.',
+  'День сприятливий для чесної розмови — і вона пройде легше, ніж ти думаєш.',
+  'Те, що ти довго відкладав, сьогодні піддасться з першої спроби.',
+  'Твоє спокійне «ні» сьогодні збереже тобі вечір.',
+  'Випадкова думка після обіду виявиться ідеєю. Запиши її.',
+  'Вийде більше, ніж плануєш, якщо почнеш раніше, ніж хочеш.',
+  'Тебе чекає маленька перемога. Не пропусти момент її відсвяткувати.',
+  'Енергії сьогодні вистачить на одну велику справу. Обери її до обіду.',
+  'Хтось поруч потребує твоєї підтримки — і поверне її сторицею.',
+  'Сьогодні ти ближчий до мети, ніж здається з ліжка.',
+  'Те, що здавалося хаосом, сьогодні складеться в систему.',
+  'Твій смак сьогодні безпомилковий — довіряй своєму оку.',
+  'Одна розмова сьогодні може змінити напрямок. Не відмовляйся від неї.',
+  'Сьогодні пощастить у тому, до чого ти підготувався.',
+  'Найкраща інвестиція дня — година, вкладена в себе.',
+  'Хороші новини прийдуть звідти, звідки не чекаєш.',
+  'Сьогодні легко вчиться. Одна нова навичка — і ти вже інший.',
+  'Твоє слово сьогодні має вагу. Скажи те, що давно хотів.',
+  'Вечір буде спокійним, якщо ранок буде чесним.',
+]
+const LIFT = [
+  'Ліжко не дасть тобі нічого, крім ще одного такого самого дня. Встань.',
+  'Ніхто не прийде й не зробить це за тебе. І це добра новина: усе в твоїх руках.',
+  'Мотивація не прийде. Прийде дедлайн. Обери, хто з них буде першим.',
+  'Ти вже достатньо думав. Сьогодні — день дії, навіть кривої.',
+  'Відкладене не зникає. Воно росте. Зроби найменший шматок зараз.',
+  'Почни з п\'яти хвилин. Решту зробить інерція.',
+  'Ти сильніший за свій настрій. Доведи це одним пунктом.',
+  'Завтрашній ти або подякує, або дорікне сьогоднішньому. Вибір за тобою.',
+  'Втома — не вирок. Холодна вода, вікно навстіж — і перший крок.',
+  'Тиждень без перемог — не причина здатися, а причина почати саме сьогодні.',
+  'Найважча — перша хвилина. Друга вже твоя.',
+  'Ти не лінивий. Ти просто ще не почав. Почни.',
+  'Хаос у голові лікується одним виконаним пунктом.',
+  'Досить чекати ідеального ранку. Цей — достатньо хороший.',
+  'Зроби одне. Похвали себе. Потім ще одне.',
+]
+
+export function Prophecy({ needLift }) {
+  const key = 'prophecy:' + dayKey()
+  const opened = useLiveQuery(() => getSetting(key, false), [key])
+  const n = issueNo()
+  const list = needLift ? LIFT : BRIGHT
+  const text = list[(n * 7 + (needLift ? 3 : 0)) % list.length]
+  if (opened === undefined) return null
+  return (
+    <motion.button
+      className={`prophecy ${opened ? 'open' : ''} ${needLift ? 'lift' : ''}`}
+      onClick={() => !opened && setSetting(key, true)}
+      whileTap={opened ? undefined : { scale: 0.98 }}
+      data-cursor={opened ? undefined : 'відкрити'}
+      aria-label="Передбачення дня"
+    >
+      <motion.span className="pr-star" animate={{ rotate: opened ? 180 : 0 }} transition={{ type: 'spring', visualDuration: 0.8, bounce: 0.3 }}>✶</motion.span>
+      <span className="pr-body">
+        <span className="pr-kicker">Передбачення дня{needLift ? ' · підйомне' : ''}</span>
+        <AnimatePresence mode="wait" initial={false}>
+          {opened ? (
+            <motion.span key="t" className="pr-text" initial={{ opacity: 0, y: 10, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}>
+              {text}
+            </motion.span>
+          ) : (
+            <motion.span key="c" className="pr-closed" exit={{ opacity: 0, y: -6 }}>Торкнись, щоб відкрити</motion.span>
+          )}
+        </AnimatePresence>
+      </span>
+    </motion.button>
   )
 }

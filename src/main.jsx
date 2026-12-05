@@ -4,6 +4,7 @@ import App from './App.jsx'
 import './styles.css'
 import { applyTheme, get } from './store.js'
 import { initNative, isNative } from './native.js'
+import { initOta } from './ota.js'
 
 applyTheme(get().theme)
 
@@ -14,6 +15,7 @@ createRoot(document.getElementById('root')).render(
 )
 
 initNative()
+initOta()
 
 // PWA: офлайн-кеш (лише у зібраній веб-версії; в APK файли й так усередині)
 if ('serviceWorker' in navigator && import.meta.env.PROD && !isNative) {
