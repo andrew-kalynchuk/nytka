@@ -1,0 +1,52 @@
+# Збирає Android-застосунок «Нитка» при кожному push у main
+# і викладає свіжий APK у реліз «latest» (його можна завантажити з телефона).
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Веб-збірка
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx cap sync android
+
+      - name: APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../Nytka.apk
+
+      - name: Реліз latest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Нитка (остання збірка)
+          body: |
+            Збірка №${{ github.run_number }} з коміту ${{ github.sha }}.
+            На телефоні: завантаж Nytka.apk → відкрий → дозволь встановлення з цього джерела → Встановити.
+          files: Nytka.apk
+          make_latest: true

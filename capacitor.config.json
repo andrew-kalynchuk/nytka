@@ -1,0 +1,15 @@
+{
+  "appId": "com.andrewkalynchuk.nytka",
+  "appName": "Нитка",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#f3f0ea"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "LIGHT"
+    }
+  }
+}
