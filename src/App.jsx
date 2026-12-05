@@ -115,6 +115,7 @@ export default function App() {
             <span className="fab-label">Записати</span>
           </motion.button>
         </div>
+        <div className="statusbar-scrim" />
         <QuickCapture />
         <MomentSheet />
         <SettingsSheet />

@@ -41,6 +41,13 @@ export const NODE_TYPES = {
   assumption: { label: 'Припущення', hint: 'Що я вважаю правдою без доказів?', color: 'var(--t-assumption)' },
   conclusion: { label: 'Висновок', hint: 'То в чому насправді справа?', color: 'var(--accent)' },
   action: { label: 'Дія', hint: 'Що зроблю і коли?', color: 'var(--t-action)' },
+  // гештальт-цикл
+  situation: { label: 'Ситуація', hint: '', color: 'var(--text)' },
+  g_sense: { label: 'Відчуття', hint: '', color: 'var(--t-thought)' },
+  g_aware: { label: 'Усвідомлення', hint: '', color: 'var(--t-fact)' },
+  g_need: { label: 'Потреба', hint: '', color: 'var(--t-question)' },
+  g_block: { label: 'Переривання', hint: '', color: 'var(--t-assumption)' },
+  g_options: { label: 'Енергія', hint: '', color: 'var(--t-action)' },
 }
 export const NODE_ORDER = ['thought', 'question', 'fact', 'assumption', 'conclusion', 'action']
 
@@ -116,15 +123,16 @@ export async function addThought(data) {
   return t
 }
 
-export async function createChain({ title = '', fromThoughtId = null } = {}) {
-  const chain = { id: uid(), title, status: 'open', conclusion: '', nextAction: '', momentId: null, createdAt: Date.now() }
+export async function createChain({ title = '', fromThoughtId = null, mode = 'gestalt' } = {}) {
+  const chain = { id: uid(), title, mode, mechanisms: [], status: 'open', conclusion: '', nextAction: '', momentId: null, createdAt: Date.now() }
   await db.transaction('rw', db.chains, db.thoughts, async () => {
     await db.chains.add(chain)
     if (fromThoughtId) {
       const t = await db.thoughts.get(fromThoughtId)
-      if (!chain.title && t) await db.chains.update(chain.id, { title: t.text.length < 90 ? t.text : '' })
-      await db.thoughts.update(fromThoughtId, { chainId: chain.id, order: 0, nodeType: 'thought', updatedAt: Date.now() })
-    } else {
+      if (!chain.title && t) await db.chains.update(chain.id, { title: t.text })
+      // думка стає «ситуацією» — точкою входу в цикл
+      await db.thoughts.update(fromThoughtId, { chainId: chain.id, order: -1, nodeType: mode === 'gestalt' ? 'situation' : 'thought', updatedAt: Date.now() })
+    } else if (mode !== 'gestalt') {
       await db.thoughts.add({ id: uid(), text: '', nodeType: 'thought', chainId: chain.id, order: 0, tagIds: [], createdAt: Date.now(), updatedAt: Date.now() })
     }
   })

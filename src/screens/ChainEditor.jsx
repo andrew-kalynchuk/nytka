@@ -8,6 +8,7 @@ import { formatDate, addDays } from '../lib/time.js'
 import { IBack, IGrip, ITrash, ILink, IMore, IFlag, IX } from '../ui/Icons.jsx'
 import { Menu } from '../ui/Sheet.jsx'
 import { T, spring } from '../ui/motion.js'
+import { GestaltEditor } from './GestaltEditor.jsx'
 
 function useAutosize(ref, value) {
   useLayoutEffect(() => {
@@ -47,6 +48,8 @@ export function ChainEditor({ id }) {
       </div>
     )
   }
+
+  if (chain.mode === 'gestalt') return <GestaltEditor key={chain.id} chain={chain} nodes={nodes} moment={moment} />
 
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]))
   const list = order.map((i) => byId[i]).filter(Boolean)
@@ -308,7 +311,7 @@ function NodeItem({ node, nextId, isLast, fresh, dragging, highlight, hlDelay, h
   )
 }
 
-function EditorMenu({ chain, nodes }) {
+export function EditorMenu({ chain, nodes }) {
   const ref = useRef()
   const [open, setOpen] = useState(false)
   const [picker, setPicker] = useState(false)
