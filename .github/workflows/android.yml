@@ -45,7 +45,10 @@ jobs:
           VER: 1.0.${{ github.run_number }}
         run: |
           cd dist && zip -qr ../web-$VER.zip . && cd ..
-          mkdir ota-branch && cp web-$VER.zip ota-branch/
+          SUM=$(sha256sum web-$VER.zip | cut -d' ' -f1)
+          echo "{\"version\":\"$VER\",\"url\":\"https://raw.githubusercontent.com/${{ github.repository }}/ota/web-$VER.zip\",\"checksum\":\"$SUM\"}" > ota.json
+          mkdir ota-branch && cp web-$VER.zip ota.json ota-branch/
+          echo "$SUM" > ota-branch/web-$VER.zip.sha256
           cd ota-branch
           git init -q -b ota
           git config user.name "github-actions"
@@ -53,7 +56,6 @@ jobs:
           git add . && git commit -q -m "web $VER"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ota
           cd ..
-          echo "{\"version\":\"$VER\",\"url\":\"https://raw.githubusercontent.com/${{ github.repository }}/ota/web-$VER.zip\"}" > ota.json
           cat ota.json
 
       - name: Прибрати старий web.zip з релізу

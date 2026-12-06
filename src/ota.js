@@ -1,12 +1,10 @@
 // Живі оновлення без перевстановлення: при запуску дивимось ota.json у релізі GitHub,
 // якщо там новіша версія інтерфейсу — тихо завантажуємо zip і пропонуємо перезапуск.
 // Записи не чіпаються: адреса застосунку (https://localhost) лишається та сама.
-import { CapacitorHttp } from '@capacitor/core'
 import { CapacitorUpdater } from '@capgo/capacitor-updater'
 import { isNative } from './native.js'
 import { toast } from './store.js'
 
-const MANIFEST = 'https://github.com/andrew-kalynchuk/nytka/releases/download/latest/ota.json'
 export const WEB_VERSION = typeof __WEB_VERSION__ !== 'undefined' ? __WEB_VERSION__ : '1.0.0'
 
 function newer(a, b) {
@@ -34,20 +32,26 @@ export async function initOta() {
 
 const API = 'https://api.github.com/repos/andrew-kalynchuk/nytka/releases/tags/latest'
 
-// Що лежить у релізі: спершу GitHub API (JSON із CORS), запасний шлях — ota.json через нативний HTTP
+const RAW = 'https://raw.githubusercontent.com/andrew-kalynchuk/nytka/ota'
+
+// Що нового: ota.json у гілці ota (raw дає CORS і без переадресацій). Запасний шлях — назва релізу + файл .sha256.
+// Модуль оновлень вимагає SHA-256 архіву, тому без checksum не завантажуємо.
 async function latest() {
   try {
-    const r = await within(fetch(`${API}?t=${Date.now()}`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }), 12000, 'GitHub')
+    const r = await within(fetch(`${RAW}/ota.json?t=${Date.now()}`, { cache: 'no-store' }), 12000, 'ota.json')
     if (r.ok) {
-      const j = await r.json()
-      const version = (j.name || j.body || '').match(/(\d+\.\d+\.\d+)/)?.[1]
-      // zip лежить у гілці ota на raw.githubusercontent — там немає переадресацій
-      if (version) return { version, url: `https://raw.githubusercontent.com/andrew-kalynchuk/nytka/ota/web-${version}.zip` }
+      const m = await r.json()
+      if (m?.version && m?.url && m?.checksum) return m
     }
-  } catch { /* спробуємо запасний шлях */ }
-  const res = await within(CapacitorHttp.get({ url: `${MANIFEST}?t=${Date.now()}`, responseType: 'text' }), 12000, 'ota.json')
-  const raw = typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
-  return JSON.parse(raw.trim())
+  } catch { /* запасний шлях */ }
+  const r = await within(fetch(`${API}?t=${Date.now()}`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }), 12000, 'GitHub')
+  const j = await r.json()
+  const version = (j.name || j.body || '').match(/(\d+\.\d+\.\d+)/)?.[1]
+  if (!version) throw new Error('не знайшов номер версії')
+  const url = `${RAW}/web-${version}.zip`
+  const s = await within(fetch(`${url}.sha256?t=${Date.now()}`, { cache: 'no-store' }), 12000, 'checksum')
+  const checksum = (await s.text()).trim()
+  return { version, url, checksum }
 }
 
 export async function checkOta(manual = true) {
@@ -67,7 +71,7 @@ export async function checkOta(manual = true) {
     toast(`Завантажую оновлення ${m.version}…`, null, 6000)
     const { bundles = [] } = await within(U.list(), 8000, 'список версій').catch(() => ({ bundles: [] }))
     let b = bundles.find((x) => x.version === m.version && x.status !== 'error')
-    if (!b) b = await within(U.download({ url: m.url, version: m.version }), 120000, 'завантаження zip')
+    if (!b) b = await within(U.download({ url: m.url, version: m.version, checksum: m.checksum }), 120000, 'завантаження zip')
     step = 'підготовка'
     await U.next({ id: b.id }) // застосується при наступному згортанні
     toast(`Оновлення ${m.version} готове`, { label: 'Оновити зараз', run: () => U.set({ id: b.id }) }, 20000)
