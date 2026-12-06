@@ -58,10 +58,10 @@ export function openChain(id) {
 }
 
 let toastTimer
-export function toast(text, action) {
+export function toast(text, action, ms) {
   clearTimeout(toastTimer)
   set({ toast: { text, action, key: Date.now() } })
-  toastTimer = setTimeout(() => set({ toast: null }), action ? 4500 : 2200)
+  toastTimer = setTimeout(() => set({ toast: null }), ms || (action ? 4500 : 2200))
 }
 
 export function useNow(interval = 30000) {

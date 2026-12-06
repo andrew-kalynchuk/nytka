@@ -29,26 +29,46 @@ export async function initOta() {
   setTimeout(() => checkOta(false), 2500)
 }
 
+const API = 'https://api.github.com/repos/andrew-kalynchuk/nytka/releases/tags/latest'
+
+// Що лежить у релізі: спершу GitHub API (JSON із CORS), запасний шлях — ota.json через нативний HTTP
+async function latest() {
+  try {
+    const r = await fetch(`${API}?t=${Date.now()}`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
+    if (r.ok) {
+      const j = await r.json()
+      const version = (j.body || j.name || '').match(/(\d+\.\d+\.\d+)/)?.[1]
+      const zip = (j.assets || []).find((a) => a.name === 'web.zip')
+      if (version && zip) return { version, url: zip.browser_download_url }
+    }
+  } catch { /* спробуємо запасний шлях */ }
+  const res = await CapacitorHttp.get({ url: `${MANIFEST}?t=${Date.now()}`, responseType: 'text' })
+  const raw = typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
+  return JSON.parse(raw.trim())
+}
+
 export async function checkOta(manual = true) {
   if (!isNative) {
     if (manual) toast('Веб-версія оновлюється сама при перезавантаженні сторінки')
     return
   }
+  let step = 'перевірка'
   try {
     const U = await getUpdater()
-    const res = await CapacitorHttp.get({ url: `${MANIFEST}?t=${Date.now()}`, responseType: 'json' })
-    const m = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+    const m = await latest()
     if (!m?.version || !m?.url || !newer(m.version, WEB_VERSION)) {
       if (manual) toast(`У тебе остання версія ${WEB_VERSION}`)
       return
     }
-    if (manual) toast(`Завантажую ${m.version}…`)
+    step = 'завантаження'
+    toast(`Завантажую оновлення ${m.version}…`, null, 6000)
     const { bundles = [] } = await U.list().catch(() => ({ bundles: [] }))
     let b = bundles.find((x) => x.version === m.version && x.status !== 'error')
     if (!b) b = await U.download({ url: m.url, version: m.version })
+    step = 'підготовка'
     await U.next({ id: b.id }) // застосується при наступному згортанні
-    toast(`Оновлення ${m.version} готове`, { label: 'Оновити зараз', run: () => U.set({ id: b.id }) })
+    toast(`Оновлення ${m.version} готове`, { label: 'Оновити зараз', run: () => U.set({ id: b.id }) }, 20000)
   } catch (e) {
-    if (manual) toast('Не вдалося перевірити оновлення')
+    if (manual || step !== 'перевірка') toast(`Оновлення: помилка на кроці «${step}» — ${(e?.message || e || '').toString().slice(0, 80)}`, null, 9000)
   }
 }

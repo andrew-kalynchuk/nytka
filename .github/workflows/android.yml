@@ -50,7 +50,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Нитка (остання збірка)
+          name: Нитка 1.0.${{ github.run_number }}
           body: |
             Збірка №${{ github.run_number }} з коміту ${{ github.sha }}.
             Версія 1.0.${{ github.run_number }}. Програма підтягує оновлення інтерфейсу сама (web.zip).
