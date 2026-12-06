@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getSetting, setSetting } from '../db.js'
-import { LEVELS, LENSES, frameQuestion, createCase, lensQuestion } from '../lib/razbir.js'
+import { LEVELS, LENSES, frameQuestion, createCase, lensQuestion, stormHypotheses, chairReply, verdictFor } from '../lib/razbir.js'
+import { parseCapture, endOfDay } from '../lib/parse.js'
+import { addMoment } from '../db.js'
+import { addDays, formatDate } from '../lib/time.js'
 import { toast } from '../store.js'
 import { IBack, ITrash, IArrowR } from '../ui/Icons.jsx'
 import { T, spring } from '../ui/motion.js'
@@ -15,6 +18,8 @@ function useAutosize(ref, value, max = 400) {
     el.style.height = Math.min(el.scrollHeight, max) + 'px'
   }, [ref, value, max])
 }
+
+const STAGE_LABEL = { framing: 'чернетка', framed: 'питання прийнято', lenses: 'п\'ять лінз', storm: 'штурм', chair: 'стілець', verdict: 'вердикт' }
 
 const fmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
@@ -45,7 +50,7 @@ export function Razbir({ tabs }) {
                         <span className="cq">{c.realQuestion}</span>
                         <span className="corig">{c.question}</span>
                       </span>
-                      <span className={`cstage ${c.stage}`}>{c.stage === 'framing' ? 'чернетка' : c.stage === 'lenses' ? 'п\'ять лінз' : 'питання прийнято'}</span>
+                      <span className={`cstage ${c.stage}`}>{STAGE_LABEL[c.stage] || 'питання прийнято'}</span>
                     </button>
                   ))}
                 </div>
@@ -246,7 +251,12 @@ function CaseView({ c, n, onBack }) {
               {err && <div className="chaterr" style={{ marginTop: 12 }}>{err}</div>}
             </>
           ) : (
-            <Lenses c={c} save={save} />
+            <>
+              <Lenses c={c} save={save} />
+              {c.lenses && <Storm c={c} save={save} />}
+              {c.stormDone && <Chair c={c} save={save} />}
+              {c.chairDone && <Verdict c={c} save={save} />}
+            </>
           )}
         </motion.div>
       </div>
@@ -333,6 +343,229 @@ function Lenses({ c, save }) {
         <span className="rz-hint">{hits ? `Влучило: ${hits} з 5. Наступний крок — мозковий штурм.` : 'Познач, що влучило, — це піде в мозковий штурм.'}</span>
       </div>
       {err && <div className="chaterr" style={{ marginTop: 12 }}>{err}</div>}
+    </div>
+  )
+}
+
+// ---------- Крок 3: мозковий штурм свайпами ----------
+function Storm({ c, save }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const list = c.storm || []
+  const marks = c.stormMarks || {}
+  const left = list.filter((h) => !marks[h.id])
+  const kept = list.filter((h) => marks[h.id] === 'hit')
+
+  async function run() {
+    setBusy(true)
+    setErr(null)
+    try {
+      const storm = await stormHypotheses(c)
+      await save({ storm, stormMarks: {}, stormDone: false, stage: 'storm' })
+    } catch (e) {
+      setErr(e.message || 'Не вийшло')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const mark = (h, v) => save({ stormMarks: { ...marks, [h.id]: v } })
+
+  return (
+    <section className="step">
+      <StepHead n="3" title="Мозковий штурм" text="Десять гіпотез, чому насправді. Вправо — влучило, вліво — мимо." />
+      {!list.length ? (
+        <>
+          <button className="btn primary" onClick={run} disabled={busy} data-cursor="штурм">{busy ? <><Spinner /> Штурмую…</> : 'Почати штурм'}</button>
+          {err && <div className="chaterr" style={{ marginTop: 12 }}>{err}</div>}
+        </>
+      ) : left.length ? (
+        <>
+          <div className="storm-count">{list.length - left.length + 1} / {list.length}</div>
+          <div className="storm-deck">
+            <AnimatePresence initial={false}>
+              {left.slice(0, 3).reverse().map((h, i, arr) => (
+                <SwipeCard key={h.id} h={h} top={i === arr.length - 1} depth={arr.length - 1 - i} onMark={(v) => mark(h, v)} />
+              ))}
+            </AnimatePresence>
+          </div>
+          <div className="storm-btns">
+            <button className="btn" onClick={() => mark(left[0], 'miss')}>← Мимо</button>
+            <button className="btn primary small" onClick={() => mark(left[0], 'hit')}>Влучило</button>
+          </div>
+        </>
+      ) : (
+        <div className="storm-done">
+          <span className="rz-label small">Влучило {kept.length} з {list.length}</span>
+          {kept.length ? (
+            <ul className="storm-kept">{kept.map((h) => <li key={h.id}>{h.text}<i>{h.angle}</i></li>)}</ul>
+          ) : (
+            <p className="rz-hint">Жодна не влучила. Спробуй ще раз — або чесніше.</p>
+          )}
+          <div className="row" style={{ marginTop: 12 }}>
+            {!c.stormDone && <button className="btn primary small" onClick={() => save({ stormDone: true, stage: 'chair' })}>Далі — стілець</button>}
+            <button className="btn small" onClick={run} disabled={busy}>{busy ? <Spinner /> : 'Новий штурм'}</button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function SwipeCard({ h, top, depth, onMark }) {
+  const [gone, setGone] = useState(0)
+  return (
+    <motion.div
+      className={`swipe ${top ? 'top' : ''}`}
+      style={{ zIndex: 10 - depth }}
+      initial={{ scale: 0.9, y: 30, opacity: 0 }}
+      animate={{ scale: 1 - depth * 0.05, y: depth * 12, opacity: 1, rotate: 0 }}
+      exit={{ x: gone * 420, rotate: gone * 18, opacity: 0, transition: { duration: 0.32 } }}
+      transition={spring(380, 0.2)}
+      drag={top ? 'x' : false}
+      dragSnapToOrigin
+      dragElastic={0.7}
+      whileDrag={{ rotate: 0 }}
+      onDragEnd={(e, i) => {
+        if (i.offset.x > 110 || i.velocity.x > 600) (setGone(1), onMark('hit'))
+        else if (i.offset.x < -110 || i.velocity.x < -600) (setGone(-1), onMark('miss'))
+      }}
+    >
+      <span className="swipe-angle">{h.angle}</span>
+      <p>{h.text}</p>
+      {top && <span className="swipe-hint">← мимо · влучило →</span>}
+    </motion.div>
+  )
+}
+
+// ---------- Крок 4: порожній стілець ----------
+const WHO = ['Мені минулому', 'Моїй ліні', 'Моєму страху', 'Тому, хто мене оцінює', 'Мені через 5 років']
+
+function Chair({ c, save }) {
+  const chair = c.chair || { who: '', messages: [] }
+  const [who, setWho] = useState(chair.who)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const rounds = chair.messages.filter((m) => m.role === 'me').length
+
+  async function send() {
+    const t = text.trim()
+    if (!t || !who.trim() || busy) return
+    const messages = [...chair.messages, { role: 'me', text: t }]
+    await save({ chair: { who: who.trim(), messages }, stage: 'chair' })
+    setText('')
+    setBusy(true)
+    setErr(null)
+    try {
+      const reply = await chairReply(c, who.trim(), messages)
+      await save({ chair: { who: who.trim(), messages: [...messages, { role: 'them', text: reply }] } })
+    } catch (e) {
+      setErr(e.message || 'Не вийшло')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="step">
+      <StepHead n="4" title="Порожній стілець" text="Скажи одну фразу тому, з ким цей конфлікт — людині чи частині себе. Почуй відповідь. Три обміни, не більше." />
+      {!chair.messages.length && (
+        <>
+          <div className="chips">
+            {WHO.map((w) => <button key={w} className={`chip ${who === w ? 'on' : ''}`} onClick={() => setWho(w)}>{w}</button>)}
+          </div>
+          <input className="input" style={{ marginTop: 8 }} placeholder="…або свій варіант: кому кажеш?" value={WHO.includes(who) ? '' : who} onChange={(e) => setWho(e.target.value)} />
+        </>
+      )}
+      {chair.messages.length > 0 && (
+        <div className="chair-log">
+          <span className="chair-who">на стільці: {chair.who}</span>
+          {chair.messages.map((m, i) => (
+            <motion.p key={i} className={`chair-line ${m.role}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+              <b>{m.role === 'me' ? 'Я' : chair.who}</b>{m.text}
+            </motion.p>
+          ))}
+          {busy && <p className="chair-line them"><b>{chair.who}</b><Spinner /></p>}
+        </div>
+      )}
+      {rounds < 3 && !c.chairDone && (
+        <div className="chair-input">
+          <textarea className="input" rows={2} placeholder={who ? `Що кажеш: «${who}»?` : 'Спершу обери, кому кажеш'} value={text} disabled={!who.trim() || busy} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), send())} />
+          <button className="btn primary small" onClick={send} disabled={!text.trim() || !who.trim() || busy}>Сказати</button>
+        </div>
+      )}
+      {err && <div className="chaterr" style={{ marginTop: 10 }}>{err}</div>}
+      {!c.chairDone && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className={`btn small ${rounds ? '' : 'ghost'}`} onClick={() => save({ chairDone: true, stage: 'verdict' })}>{rounds ? 'Досить — до вердикту' : 'Пропустити'}</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+// ---------- Крок 5: вердикт ----------
+function Verdict({ c, save }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const v = c.verdict
+
+  async function run() {
+    setBusy(true)
+    setErr(null)
+    try {
+      const verdict = await verdictFor(c)
+      await save({ verdict, stage: 'verdict' })
+    } catch (e) {
+      setErr(e.message || 'Не вийшло')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toDeadline() {
+    const p = parseCapture(`${v.action} ${v.when}`)
+    const date = p.kind === 'moment' ? p.date : endOfDay(addDays(new Date(), 1))
+    const m = await addMoment({ type: 'deadline', title: v.action, date, allDay: p.kind === 'moment' ? p.allDay : true, importance: 2 })
+    await save({ verdictMomentId: m.id })
+    toast(`Дія в дедлайнах: ${formatDate(date, { withWeekday: false, allDay: p.allDay ?? true })}`)
+  }
+
+  return (
+    <section className="step">
+      <StepHead n="5" title="Вердикт" text="Усе зібране — в одне рішення і одну дію." />
+      {!v ? (
+        <>
+          <button className="btn primary" onClick={run} disabled={busy} data-cursor="вердикт">{busy ? <><Spinner /> Виношу вердикт…</> : 'Винести вердикт'}</button>
+          {err && <div className="chaterr" style={{ marginTop: 12 }}>{err}</div>}
+        </>
+      ) : (
+        <motion.div className="verdict" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={spring(520, 0.12)}>
+          <span className="verdict-kicker">Справа закрита · діагноз</span>
+          <h3 className="verdict-title">{v.diagnosis}</h3>
+          <p className="verdict-text">{v.verdict}</p>
+          <div className="verdict-grid">
+            <div><span className="rz-label small accent">Зробити</span><p><b>{v.action}</b> — {v.when}</p></div>
+            <div><span className="rz-label small">Перестати</span><p>{v.stop}</p></div>
+          </div>
+          <p className="verdict-mantra">«{v.mantra}»</p>
+          <div className="row" style={{ marginTop: 14 }}>
+            {c.verdictMomentId ? <span className="gs-deadline">✓ дія вже в дедлайнах</span> : <button className="btn primary small" onClick={toDeadline}>У дедлайни</button>}
+            <button className="btn small" onClick={run} disabled={busy}>{busy ? <Spinner /> : 'Переглянути вердикт'}</button>
+          </div>
+          {err && <div className="chaterr" style={{ marginTop: 12 }}>{err}</div>}
+        </motion.div>
+      )}
+    </section>
+  )
+}
+
+function StepHead({ n, title, text }) {
+  return (
+    <div className="step-head">
+      <span className="rz-label small accent">Крок {n}</span>
+      <p className="step-title">{title}</p>
+      <p className="step-text">{text}</p>
     </div>
   )
 }

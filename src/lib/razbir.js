@@ -111,3 +111,96 @@ export async function lensQuestion({ question, realQuestion, frame, level }) {
   ].filter(Boolean).join('\n')
   return generateJSON({ system: `${BASE}\n\nТон: ${lv.tone}`, prompt, schema: LENS_SCHEMA, temperature: 0.85 })
 }
+
+// ---------- Спільний контекст справи для наступних кроків ----------
+function caseContext(c) {
+  const parts = [`Питання: «${c.question}»`, `Справжнє питання: «${c.realQuestion}»`]
+  if (c.frame) parts.push(`Уникає відчути: ${c.frame.avoided}. Незавершене: ${c.frame.unfinished}`)
+  if (c.lenses) {
+    const marks = c.lensMarks || {}
+    const hit = LENSES.filter((l) => marks[l.key] === 'hit').map((l) => `${l.author}: ${c.lenses[l.key]?.tag} — ${c.lenses[l.key]?.insight}`)
+    const miss = LENSES.filter((l) => marks[l.key] === 'miss').map((l) => l.author)
+    if (hit.length) parts.push(`Лінзи, що влучили:\n${hit.join('\n')}`)
+    if (miss.length) parts.push(`Лінзи, що НЕ влучили (не спирайся на них): ${miss.join(', ')}`)
+    if (c.lenses.summary) parts.push(`Підсумок лінз: ${c.lenses.summary}`)
+  }
+  if (c.storm?.length) {
+    const kept = c.storm.filter((h) => c.stormMarks?.[h.id] === 'hit').map((h) => `— ${h.text}`)
+    if (kept.length) parts.push(`Гіпотези, які людина визнала влучними:\n${kept.join('\n')}`)
+  }
+  if (c.chair?.messages?.length) {
+    parts.push(`Порожній стілець (діалог з «${c.chair.who}»):\n${c.chair.messages.map((m) => `${m.role === 'me' ? 'Я' : c.chair.who}: ${m.text}`).join('\n')}`)
+  }
+  return parts.join('\n\n')
+}
+const sys = (level) => `${BASE}\n\nТон: ${(LEVELS[level] || LEVELS[2]).tone}`
+
+// ---------- Крок 3: мозковий штурм ----------
+const STORM_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    hypotheses: {
+      type: 'ARRAY',
+      description: '10 різних гіпотез «чому насправді», від очевидних до незручних',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING', description: 'Гіпотеза від першої особи, одне речення до 20 слів' },
+          angle: { type: 'STRING', description: 'Кут: страх, вигода, звичка, тіло, стосунки, ідентичність, втеча, контроль, сором, сенс' },
+        },
+        required: ['text', 'angle'],
+      },
+    },
+  },
+  required: ['hypotheses'],
+}
+export async function stormHypotheses(c) {
+  const r = await generateJSON({
+    system: sys(c.level),
+    prompt: `${caseContext(c)}\n\nЗавдання: мозковий штурм. Дай рівно 10 гіпотез, чому насправді це відбувається. Кожна — новий кут, без повторів. Принаймні 3 мають бути незручними, такими, які людина не хотіла б визнавати. Формулюй від першої особи («я…»).`,
+    schema: STORM_SCHEMA,
+    temperature: 1,
+  })
+  return (r.hypotheses || []).slice(0, 10).map((h, i) => ({ id: 'h' + i + '-' + Date.now().toString(36), ...h }))
+}
+
+// ---------- Крок 4: порожній стілець ----------
+const CHAIR_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    reply: { type: 'STRING', description: 'Відповідь від імені того, хто сидить на стільці: 1–3 речення, живою мовою, у його голосі' },
+  },
+  required: ['reply'],
+}
+export async function chairReply(c, who, messages) {
+  const r = await generateJSON({
+    system: `${sys(c.level)}\n\nЗараз гештальт-техніка «порожній стілець». Ти говориш НЕ як терапевт, а від імені «${who}» — так, як ця частина чи людина звучить у голові користувача. Будь правдоподібним, не карикатурним, не моралізуй. Мета — щоб людина почула цю частину і відповіла їй чесно.`,
+    prompt: `${caseContext({ ...c, chair: null })}\n\nДіалог:\n${messages.map((m) => `${m.role === 'me' ? 'Я' : who}: ${m.text}`).join('\n')}\n\nВідповідай від імені «${who}».`,
+    schema: CHAIR_SCHEMA,
+    temperature: 0.9,
+  })
+  return r.reply
+}
+
+// ---------- Крок 5: вердикт ----------
+const VERDICT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    diagnosis: { type: 'STRING', description: 'Назва того, що відбувається, як заголовок справи: 2–6 слів' },
+    verdict: { type: 'STRING', description: 'Вердикт: 2–4 речення у заданому тоні, чесно і по суті, спираючись на влучні гіпотези й лінзи' },
+    action: { type: 'STRING', description: 'Одна конкретна дія, яку можна зробити протягом 48 годин, від першої особи, без часу' },
+    when: { type: 'STRING', description: 'Коли саме, природною мовою: «сьогодні о 21:00», «завтра о 10», «у понеділок»' },
+    stop: { type: 'STRING', description: 'Що перестати робити, одне коротке речення' },
+    mantra: { type: 'STRING', description: 'Коротка фраза-нагадування до 8 слів' },
+  },
+  required: ['diagnosis', 'verdict', 'action', 'when', 'stop', 'mantra'],
+  propertyOrdering: ['diagnosis', 'verdict', 'action', 'when', 'stop', 'mantra'],
+}
+export async function verdictFor(c) {
+  return generateJSON({
+    system: sys(c.level),
+    prompt: `${caseContext(c)}\n\nЗавдання: винеси вердикт справи. Спирайся на те, що людина визнала влучним. Дія — маленька, конкретна, виконувана за 48 годин, щоб розірвати цикл, а не «змінити життя».`,
+    schema: VERDICT_SCHEMA,
+    temperature: 0.8,
+  })
+}

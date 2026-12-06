@@ -911,3 +911,43 @@ button.stat:hover .stat-go { color: var(--accent); transform: translate(2px, -2p
 .lens-marks { display: flex; gap: 6px; }
 .lens-sum { padding: 16px 18px; border-top: 1px solid var(--text); }
 .lens-sum p { margin: 4px 0 0; font-family: var(--serif); font-size: 20px; line-height: 1.35; }
+
+/* ---------- Розбір: кроки 3–5 ---------- */
+.step { margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--text); }
+.step-title { margin: 4px 0 4px; font-family: var(--serif); font-size: clamp(28px, 6.4vw, 36px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.step-text { margin: 0 0 14px; color: var(--text-2); }
+.storm-count { font-family: var(--serif); font-style: italic; color: var(--accent); font-size: 18px; margin-bottom: 8px; }
+.storm-deck { position: relative; height: 230px; margin-bottom: 12px; }
+.swipe {
+  position: absolute; inset: 0 0 auto 0; height: 210px; padding: 20px; border-radius: 22px; background: var(--surface); border: 1.5px solid var(--border-2);
+  display: flex; flex-direction: column; box-shadow: var(--shadow); touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+.swipe.top { border-color: var(--text); cursor: grab; }
+.swipe-angle { font-size: 10.5px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+.swipe p { margin: 10px 0 0; font-family: var(--serif); font-size: clamp(21px, 5vw, 26px); line-height: 1.25; letter-spacing: -0.01em; flex: 1; }
+.swipe-hint { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-align: center; }
+.storm-btns { display: flex; justify-content: space-between; gap: 10px; }
+.storm-kept { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.storm-kept li { padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 12px 12px 0; font-family: var(--serif); font-size: 17px; display: flex; flex-direction: column; gap: 2px; }
+.storm-kept i { font-family: var(--font); font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.chair-log { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.chair-who { font-size: 10.5px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+.chair-line { margin: 0; padding: 12px 14px; border-radius: 16px; display: flex; flex-direction: column; gap: 3px; max-width: 92%; }
+.chair-line b { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; }
+.chair-line.me { align-self: flex-end; background: var(--text); color: var(--bg); }
+.chair-line.them { align-self: flex-start; background: var(--surface); border: 1px solid var(--border-2); font-family: var(--serif); font-style: italic; font-size: 17px; }
+.chair-line.them b { font-family: var(--font); font-style: normal; color: var(--accent); }
+.chair-input { display: flex; gap: 8px; align-items: flex-end; }
+.chair-input textarea { flex: 1; resize: none; }
+.verdict { padding: 22px 20px; border-radius: 22px; background: var(--text); color: var(--bg); }
+.verdict-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.7; }
+.verdict-title { margin: 6px 0 10px; font-family: var(--serif); font-size: clamp(28px, 7vw, 40px); line-height: 1.02; letter-spacing: -0.03em; }
+.verdict-text { margin: 0 0 16px; font-size: 16px; line-height: 1.55; opacity: 0.92; }
+.verdict-grid { display: grid; gap: 12px; padding: 14px 0; border-top: 1px solid rgba(127,127,127,0.35); border-bottom: 1px solid rgba(127,127,127,0.35); }
+@media (min-width: 720px) { .verdict-grid { grid-template-columns: 1fr 1fr; } }
+.verdict-grid p { margin: 4px 0 0; }
+.verdict .rz-label.small { color: inherit; opacity: 0.7; }
+.verdict .rz-label.accent { color: #e28a9b; opacity: 1; }
+.verdict-mantra { margin: 14px 0 0; font-family: var(--script); font-size: 30px; color: #e28a9b; }
+.verdict .btn:not(.primary) { background: transparent; color: var(--bg); border-color: rgba(127,127,127,0.5); }
+.verdict .gs-deadline { color: #e28a9b; }
