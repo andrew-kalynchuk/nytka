@@ -2,6 +2,7 @@
 // якщо там новіша версія інтерфейсу — тихо завантажуємо zip і пропонуємо перезапуск.
 // Записи не чіпаються: адреса застосунку (https://localhost) лишається та сама.
 import { CapacitorHttp } from '@capacitor/core'
+import { CapacitorUpdater } from '@capgo/capacitor-updater'
 import { isNative } from './native.js'
 import { toast } from './store.js'
 
@@ -19,15 +20,13 @@ function newer(a, b) {
 const within = (p, ms, what) =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: немає відповіді ${ms / 1000} с`)), ms))])
 
-let updater = null
-async function getUpdater() {
-  if (!updater) updater = (await import('@capgo/capacitor-updater')).CapacitorUpdater
-  return updater
-}
+// Увага: плагін Capacitor — це Proxy, у якого є будь-яка властивість, зокрема .then.
+// Якщо повернути його з async-функції або зробити await, проміс «зависне» назавжди.
+// Тому працюємо з ним напряму, без await на самому об'єкті.
+const U = CapacitorUpdater
 
 export async function initOta() {
   if (!isNative) return
-  const U = await getUpdater()
   // підтверджуємо, що поточна версія запустилась — інакше плагін відкотить її назад
   await within(U.notifyAppReady(), 5000, 'notifyAppReady').catch(() => {})
   setTimeout(() => checkOta(false), 2500)
@@ -59,7 +58,6 @@ export async function checkOta(manual = true) {
   let step = 'перевірка'
   if (manual) toast('Перевіряю оновлення…', null, 15000)
   try {
-    const U = await within(getUpdater(), 8000, 'модуль оновлень')
     const m = await latest()
     if (!m?.version || !m?.url || !newer(m.version, WEB_VERSION)) {
       if (manual) toast(`У тебе остання версія ${WEB_VERSION}`)
