@@ -15,6 +15,10 @@ function newer(a, b) {
   return false
 }
 
+// жоден крок не має висіти вічно
+const within = (p, ms, what) =>
+  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: немає відповіді ${ms / 1000} с`)), ms))])
+
 let updater = null
 async function getUpdater() {
   if (!updater) updater = (await import('@capgo/capacitor-updater')).CapacitorUpdater
@@ -25,7 +29,7 @@ export async function initOta() {
   if (!isNative) return
   const U = await getUpdater()
   // підтверджуємо, що поточна версія запустилась — інакше плагін відкотить її назад
-  await U.notifyAppReady().catch(() => {})
+  await within(U.notifyAppReady(), 5000, 'notifyAppReady').catch(() => {})
   setTimeout(() => checkOta(false), 2500)
 }
 
@@ -34,7 +38,7 @@ const API = 'https://api.github.com/repos/andrew-kalynchuk/nytka/releases/tags/l
 // Що лежить у релізі: спершу GitHub API (JSON із CORS), запасний шлях — ota.json через нативний HTTP
 async function latest() {
   try {
-    const r = await fetch(`${API}?t=${Date.now()}`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
+    const r = await within(fetch(`${API}?t=${Date.now()}`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }), 12000, 'GitHub')
     if (r.ok) {
       const j = await r.json()
       const version = (j.body || j.name || '').match(/(\d+\.\d+\.\d+)/)?.[1]
@@ -42,7 +46,7 @@ async function latest() {
       if (version && zip) return { version, url: zip.browser_download_url }
     }
   } catch { /* спробуємо запасний шлях */ }
-  const res = await CapacitorHttp.get({ url: `${MANIFEST}?t=${Date.now()}`, responseType: 'text' })
+  const res = await within(CapacitorHttp.get({ url: `${MANIFEST}?t=${Date.now()}`, responseType: 'text' }), 12000, 'ota.json')
   const raw = typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
   return JSON.parse(raw.trim())
 }
@@ -53,8 +57,9 @@ export async function checkOta(manual = true) {
     return
   }
   let step = 'перевірка'
+  if (manual) toast('Перевіряю оновлення…', null, 15000)
   try {
-    const U = await getUpdater()
+    const U = await within(getUpdater(), 8000, 'модуль оновлень')
     const m = await latest()
     if (!m?.version || !m?.url || !newer(m.version, WEB_VERSION)) {
       if (manual) toast(`У тебе остання версія ${WEB_VERSION}`)
@@ -62,9 +67,9 @@ export async function checkOta(manual = true) {
     }
     step = 'завантаження'
     toast(`Завантажую оновлення ${m.version}…`, null, 6000)
-    const { bundles = [] } = await U.list().catch(() => ({ bundles: [] }))
+    const { bundles = [] } = await within(U.list(), 8000, 'список версій').catch(() => ({ bundles: [] }))
     let b = bundles.find((x) => x.version === m.version && x.status !== 'error')
-    if (!b) b = await U.download({ url: m.url, version: m.version })
+    if (!b) b = await within(U.download({ url: m.url, version: m.version }), 120000, 'завантаження zip')
     step = 'підготовка'
     await U.next({ id: b.id }) // застосується при наступному згортанні
     toast(`Оновлення ${m.version} готове`, { label: 'Оновити зараз', run: () => U.set({ id: b.id }) }, 20000)
