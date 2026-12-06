@@ -954,3 +954,5 @@ button.stat:hover .stat-go { color: var(--accent); transform: translate(2px, -2p
 
 /* на екрані ШІ кнопка запису не потрібна — там своє поле вводу */
 .fab.fab-hidden { display: none !important; }
+/* довгі повідомлення — переносити, а не обрізати */
+.toast { white-space: normal; max-width: calc(100vw - 32px); width: max-content; line-height: 1.35; }

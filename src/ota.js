@@ -40,9 +40,9 @@ async function latest() {
     const r = await within(fetch(`${API}?t=${Date.now()}`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }), 12000, 'GitHub')
     if (r.ok) {
       const j = await r.json()
-      const version = (j.body || j.name || '').match(/(\d+\.\d+\.\d+)/)?.[1]
-      const zip = (j.assets || []).find((a) => a.name === 'web.zip')
-      if (version && zip) return { version, url: zip.browser_download_url }
+      const version = (j.name || j.body || '').match(/(\d+\.\d+\.\d+)/)?.[1]
+      // zip лежить у гілці ota на raw.githubusercontent — там немає переадресацій
+      if (version) return { version, url: `https://raw.githubusercontent.com/andrew-kalynchuk/nytka/ota/web-${version}.zip` }
     }
   } catch { /* спробуємо запасний шлях */ }
   const res = await within(CapacitorHttp.get({ url: `${MANIFEST}?t=${Date.now()}`, responseType: 'text' }), 12000, 'ota.json')
@@ -72,6 +72,7 @@ export async function checkOta(manual = true) {
     await U.next({ id: b.id }) // застосується при наступному згортанні
     toast(`Оновлення ${m.version} готове`, { label: 'Оновити зараз', run: () => U.set({ id: b.id }) }, 20000)
   } catch (e) {
-    if (manual || step !== 'перевірка') toast(`Оновлення: помилка на кроці «${step}» — ${(e?.message || e || '').toString().slice(0, 80)}`, null, 9000)
+    const detail = [e?.message, e?.code, e?.data?.message, e?.errorMessage].filter(Boolean).join(' · ')
+    if (manual || step !== 'перевірка') toast(`Оновлення (${step}): ${detail.slice(0, 140) || 'невідома помилка'}`, null, 12000)
   }
 }

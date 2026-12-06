@@ -40,11 +40,26 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../Nytka.apk
 
-      - name: Живе оновлення (zip інтерфейсу + ota.json)
+      - name: Живе оновлення — zip у гілку ota (raw.githubusercontent, без переадресацій)
+        env:
+          VER: 1.0.${{ github.run_number }}
         run: |
-          cd dist && zip -qr ../web.zip . && cd ..
-          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"url\":\"https://github.com/${{ github.repository }}/releases/download/latest/web.zip\"}" > ota.json
+          cd dist && zip -qr ../web-$VER.zip . && cd ..
+          mkdir ota-branch && cp web-$VER.zip ota-branch/
+          cd ota-branch
+          git init -q -b ota
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -q -m "web $VER"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ota
+          cd ..
+          echo "{\"version\":\"$VER\",\"url\":\"https://raw.githubusercontent.com/${{ github.repository }}/ota/web-$VER.zip\"}" > ota.json
           cat ota.json
+
+      - name: Прибрати старий web.zip з релізу
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete-asset latest web.zip -y -R ${{ github.repository }} || true
 
       - name: Реліз latest
         uses: softprops/action-gh-release@v2
@@ -53,10 +68,9 @@ jobs:
           name: Нитка 1.0.${{ github.run_number }}
           body: |
             Збірка №${{ github.run_number }} з коміту ${{ github.sha }}.
-            Версія 1.0.${{ github.run_number }}. Програма підтягує оновлення інтерфейсу сама (web.zip).
+            Версія 1.0.${{ github.run_number }}. Програма підтягує оновлення інтерфейсу сама (гілка ota).
             APK потрібен лише для першого встановлення або коли змінюється нативна частина.
           files: |
             Nytka.apk
-            web.zip
             ota.json
           make_latest: true
