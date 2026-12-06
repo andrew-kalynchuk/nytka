@@ -9,10 +9,10 @@ import { T } from '../ui/motion.js'
 import { Razbir } from './Razbir.jsx'
 
 const STARTERS = [
-  'Що в мене горить цього тижня?',
-  'Допоможи розбити задачу на кроки',
-  'Що приготувати швидко й дешево?',
-  'Поясни простими словами:',
+  'Мені зараз важко',
+  'Не можу себе змусити',
+  'Хочу розібратися, що відчуваю',
+  'Просто поговорити',
 ]
 
 export function Assistant() {
@@ -159,7 +159,7 @@ function Chat({ tabs }) {
         {empty && (
           <div className="chatempty">
             <span className="aiorb"><ISpark size={22} /></span>
-            <p>Питай про що завгодно: від «що в мене горить» до «як зварити гречку». Відповіді короткі й по суті.</p>
+            <p>Розмова з психологом. Без пунктів і порад наосліп — просто говори, як є.</p>
             <div className="chips" style={{ justifyContent: 'center' }}>
               {STARTERS.map((s) => (
                 <button key={s} className="chip" onClick={() => (s.endsWith(':') ? (setText(s + ' '), taRef.current?.focus()) : send(s))}>{s}</button>
@@ -189,7 +189,7 @@ function Chat({ tabs }) {
           ref={taRef}
           rows={1}
           value={text}
-          placeholder="Напиши питання…"
+          placeholder="Що зараз у тебе всередині?"
           enterKeyHint="send"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

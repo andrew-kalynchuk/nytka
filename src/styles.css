@@ -951,3 +951,6 @@ button.stat:hover .stat-go { color: var(--accent); transform: translate(2px, -2p
 .verdict-mantra { margin: 14px 0 0; font-family: var(--script); font-size: 30px; color: #e28a9b; }
 .verdict .btn:not(.primary) { background: transparent; color: var(--bg); border-color: rgba(127,127,127,0.5); }
 .verdict .gs-deadline { color: #e28a9b; }
+
+/* на екрані ШІ кнопка запису не потрібна — там своє поле вводу */
+.fab.fab-hidden { display: none !important; }
