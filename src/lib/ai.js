@@ -3,8 +3,8 @@ import { db, getSetting, setSetting } from '../db.js'
 import { formatDate, countdown, nextOccurrence, addDays } from './time.js'
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
-// «-latest» автоматично веде на актуальну Flash; далі — запасні варіанти
-export const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite']
+// Запасний список. Основний — живий перелік моделей з API (discover), бо Google регулярно вимикає старі.
+export const MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest']
 
 const TYPE = { deadline: 'дедлайн', date: 'дата', event: 'подія' }
 
@@ -70,18 +70,46 @@ export async function streamChat(history, { onDelta, signal, withContext = true 
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt(context, now, tone) }] },
     contents: history.slice(-24).map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
-    generationConfig: { temperature: 0.9, maxOutputTokens: 1024 },
+    generationConfig: { temperature: 0.9, maxOutputTokens: 4096 },
   }
   const { res, model } = await request('streamGenerateContent?alt=sse', body, signal)
   return { text: await readSSE(res, onDelta), model }
+}
+
+// Які текстові Flash-моделі зараз відкриті для цього ключа. Новіші — першими, lite — після повних.
+async function discover(key) {
+  const cached = await getSetting('aiModels')
+  if (cached && Date.now() - cached.at < 3 * 864e5 && cached.list?.length) return cached.list
+  try {
+    const r = await fetch(`${API}?pageSize=200`, { headers: { 'x-goog-api-key': key } })
+    if (!r.ok) return []
+    const j = await r.json()
+    const ver = (n) => parseFloat(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] || '0')
+    const list = (j.models || [])
+      .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map((m) => m.name.replace(/^models\//, ''))
+      .filter((n) => /^gemini-[\d.]+-flash(-lite)?$/.test(n))
+      .sort((a, b) => ver(b) - ver(a) || (a.includes('lite') ? 1 : 0) - (b.includes('lite') ? 1 : 0))
+    if (list.length) await setSetting('aiModels', { at: Date.now(), list })
+    return list
+  } catch {
+    return []
+  }
+}
+
+// Коли модель «зникла» для нас — пробуємо наступну, а не валимо запит
+function skippable(status, text) {
+  if (status === 404 || status === 429 || status >= 500) return true
+  return (status === 400 || status === 403) && /no longer available|not found|not supported|deprecated|retired/i.test(text)
 }
 
 // Спільний цикл: перебирає моделі, поки якась не відповість
 async function request(method, body, signal) {
   const key = await getSetting('aiKey')
   if (!key) throw new AIError('nokey', 'Потрібен ключ Gemini API')
-  const preferred = await getSetting('aiModel', MODELS[0])
-  const order = [preferred, ...MODELS.filter((m) => m !== preferred)]
+  const preferred = await getSetting('aiModel', '')
+  const live = await discover(key)
+  const order = [...new Set([preferred, ...live, ...MODELS].filter(Boolean))]
   let lastErr
   for (const model of order) {
     let res
@@ -96,16 +124,20 @@ async function request(method, body, signal) {
       if (e.name === 'AbortError') throw e
       throw new AIError('network', 'Немає зв\'язку з Gemini. Перевір інтернет.')
     }
-    // 404 — моделі нема; 5xx — модель перевантажена: пробуємо наступну
-    if (res.status === 404 || res.status >= 500) {
-      lastErr = await toError(res, model)
-      continue
+    if (!res.ok) {
+      const text = await res.clone().text().catch(() => '')
+      if (skippable(res.status, text)) {
+        lastErr = await toError(res, model)
+        if (model === preferred) setSetting('aiModel', '')
+        continue
+      }
+      throw await toError(res, model)
     }
-    if (!res.ok) throw await toError(res, model)
-    // запам'ятати робочу модель, щоб наступного разу не ловити 404
+    // запам'ятати робочу модель, щоб наступного разу йти одразу до неї
     if (model !== preferred) setSetting('aiModel', model)
     return { res, model }
   }
+  setSetting('aiModels', null)
   throw lastErr
 }
 
@@ -114,7 +146,7 @@ export async function generateJSON({ system, prompt, schema, temperature = 0.9, 
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature, responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 4096 },
+    generationConfig: { temperature, responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 8192 },
   }
   const { res } = await request('generateContent', body, signal)
   const json = await res.json()
