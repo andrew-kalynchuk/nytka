@@ -111,8 +111,10 @@ async function request(method, body, signal) {
   const preferred = await getSetting('aiModel', '')
   const live = await discover(key)
   const order = [...new Set([preferred, ...live, ...MODELS].filter(Boolean))]
+  if (globalThis.navigator?.onLine === false) throw new AIError('network', 'Телефон зараз без інтернету.')
   let lastErr
   let slow = 0
+  let drops = 0
   for (const model of order) {
     let res
     // Нові покоління (3.x+) ігнорують temperature і за замовчуванням довго «думають» — просимо думати коротко
@@ -141,8 +143,13 @@ async function request(method, body, signal) {
         if (++slow >= 2) break
         continue
       }
-      if (signal?.aborted || e.name === 'AbortError') throw e
-      throw new AIError('network', 'Немає зв\'язку з Gemini. Перевір інтернет.')
+      if (signal?.aborted) throw e
+      // мобільний інтернет рве довгі з'єднання — пробуємо ще раз, а не здаємось після першого обриву
+      lastErr = new AIError('network', `Зв'язок з Gemini обірвався (${model}: ${e.message || e.name}). Спробуй ще раз.`)
+      if (++drops >= 3) break
+      await new Promise((r) => setTimeout(r, 1200))
+      if (drops === 1) order.splice(order.indexOf(model) + 1, 0, model)
+      continue
     } finally {
       clearTimeout(timer)
     }
