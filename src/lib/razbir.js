@@ -155,7 +155,7 @@ const STORM_SCHEMA = {
   required: ['hypotheses'],
 }
 export async function stormHypotheses(c) {
-  const r = await generateJSON({
+  const r = await generateJSON({ think: 'medium',
     system: sys(c.level),
     prompt: `${caseContext(c)}\n\nЗавдання: мозковий штурм. Дай рівно 10 гіпотез, чому насправді це відбувається. Кожна — новий кут, без повторів. Принаймні 3 мають бути незручними, такими, які людина не хотіла б визнавати. Формулюй від першої особи («я…»).`,
     schema: STORM_SCHEMA,
@@ -197,7 +197,7 @@ const VERDICT_SCHEMA = {
   propertyOrdering: ['diagnosis', 'verdict', 'action', 'when', 'stop', 'mantra'],
 }
 export async function verdictFor(c) {
-  return generateJSON({
+  return generateJSON({ think: 'medium',
     system: sys(c.level),
     prompt: `${caseContext(c)}\n\nЗавдання: винеси вердикт справи. Спирайся на те, що людина визнала влучним. Дія — маленька, конкретна, виконувана за 48 годин, щоб розірвати цикл, а не «змінити життя».`,
     schema: VERDICT_SCHEMA,

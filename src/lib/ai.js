@@ -120,8 +120,9 @@ async function request(method, body, signal) {
     const gc = { ...body.generationConfig }
     if (modern) {
       delete gc.temperature
-      gc.thinkingConfig = { thinkingLevel: 'low' }
+      gc.thinkingConfig = { thinkingLevel: body.think || 'low' }
     }
+    const { think, ...payload } = body
     const ctl = new AbortController()
     const onAbort = () => ctl.abort()
     signal?.addEventListener('abort', onAbort)
@@ -131,7 +132,7 @@ async function request(method, body, signal) {
       res = await fetch(`${API}/${model}:${method}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ ...body, generationConfig: gc }),
+        body: JSON.stringify({ ...payload, generationConfig: gc }),
         signal: ctl.signal,
       })
     } catch (e) {
@@ -163,11 +164,12 @@ async function request(method, body, signal) {
 }
 
 // Структурована відповідь за JSON-схемою (без чату)
-export async function generateJSON({ system, prompt, schema, temperature = 0.9, signal }) {
+export async function generateJSON({ system, prompt, schema, temperature = 0.9, signal, think = 'low' }) {
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: { temperature, responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 8192 },
+    think,
   }
   const { res } = await request('generateContent', body, signal)
   const json = await res.json()
