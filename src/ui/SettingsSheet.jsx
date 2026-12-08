@@ -5,6 +5,7 @@ import { db, exportAll, importAll, getSetting, setSetting } from '../db.js'
 import { set, useStore, toast, setTheme } from '../store.js'
 import { IDownload, IUpload } from './Icons.jsx'
 import { checkOta, WEB_VERSION } from '../ota.js'
+import { isNative, saveBackup } from '../native.js'
 
 let installEvent = null
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -53,10 +54,21 @@ function Body() {
 
   async function doExport() {
     const data = await exportAll()
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    const json = JSON.stringify(data, null, 2)
+    const name = `nytka-${new Date().toISOString().slice(0, 10)}.json`
+    if (isNative) {
+      try {
+        const how = await saveBackup(name, json)
+        if (how === 'clipboard') toast('Копію скопійовано. Встав у Telegram «Збережене» або в нотатки', null, 6000)
+      } catch (err) {
+        toast(`Не вийшло зберегти: ${err.message || err}`, null, 6000)
+      }
+      return
+    }
+    const blob = new Blob([json], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `nytka-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = name
     document.body.appendChild(a)
     a.click()
     a.remove()
@@ -88,7 +100,9 @@ function Body() {
       <ThemeSection />
       <h2>Дані</h2>
       <p style={{ color: 'var(--text-2)', marginTop: -6, fontSize: 14 }}>
-        Усе зберігається лише в цьому браузері на цьому пристрої. Очистиш дані браузера без експорту — втратиш усе.
+        {isNative
+          ? 'Усе зберігається в програмі на цьому телефоні. Видалиш програму або очистиш її дані без експорту — втратиш усе.'
+          : 'Усе зберігається лише в цьому браузері на цьому пристрої. Очистиш дані браузера без експорту — втратиш усе.'}
         {stats && <><br /><b>{stats.moments}</b> моментів · <b>{stats.thoughts}</b> думок · <b>{stats.chains}</b> ланцюжків</>}
       </p>
       <div className="row" style={{ margin: '14px 0' }}>
@@ -97,7 +111,7 @@ function Body() {
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={doImport} />
       </div>
       <p style={{ color: 'var(--muted)', fontSize: 13 }}>Імпорт додає записи до наявних (однакові — оновлює). Так переносиш дані між ноутбуком і телефоном.</p>
-      {persisted === false && (
+      {persisted === false && !isNative && (
         <button className="btn small" onClick={persist} style={{ marginTop: 6 }}>Попросити браузер не видаляти дані</button>
       )}
       <AISection />
