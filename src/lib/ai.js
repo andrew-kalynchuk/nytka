@@ -3,6 +3,7 @@ import { db, getSetting, setSetting } from '../db.js'
 import { formatDate, countdown, nextOccurrence, addDays } from './time.js'
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
+const TIMEOUT = 60000
 // Запасний список. Основний — живий перелік моделей з API (discover), бо Google регулярно вимикає старі.
 export const MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest']
 
@@ -81,7 +82,7 @@ async function discover(key) {
   const cached = await getSetting('aiModels')
   if (cached && Date.now() - cached.at < 3 * 864e5 && cached.list?.length) return cached.list
   try {
-    const r = await fetch(`${API}?pageSize=200`, { headers: { 'x-goog-api-key': key } })
+    const r = await fetch(`${API}?pageSize=200`, { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout?.(10000) })
     if (!r.ok) return []
     const j = await r.json()
     const ver = (n) => parseFloat(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] || '0')
@@ -100,7 +101,7 @@ async function discover(key) {
 // Коли модель «зникла» для нас — пробуємо наступну, а не валимо запит
 function skippable(status, text) {
   if (status === 404 || status === 429 || status >= 500) return true
-  return (status === 400 || status === 403) && /no longer available|not found|not supported|deprecated|retired/i.test(text)
+  return (status === 400 || status === 403) && /no longer available|not found|not supported|deprecated|retired|unknown name|invalid json payload|thinking/i.test(text)
 }
 
 // Спільний цикл: перебирає моделі, поки якась не відповість
@@ -111,18 +112,38 @@ async function request(method, body, signal) {
   const live = await discover(key)
   const order = [...new Set([preferred, ...live, ...MODELS].filter(Boolean))]
   let lastErr
+  let slow = 0
   for (const model of order) {
     let res
+    // Нові покоління (3.x+) ігнорують temperature і за замовчуванням довго «думають» — просимо думати коротко
+    const modern = /^gemini-([3-9]|\d\d)/.test(model)
+    const gc = { ...body.generationConfig }
+    if (modern) {
+      delete gc.temperature
+      gc.thinkingConfig = { thinkingLevel: 'low' }
+    }
+    const ctl = new AbortController()
+    const onAbort = () => ctl.abort()
+    signal?.addEventListener('abort', onAbort)
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; ctl.abort() }, TIMEOUT)
     try {
       res = await fetch(`${API}/${model}:${method}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(body),
-        signal,
+        body: JSON.stringify({ ...body, generationConfig: gc }),
+        signal: ctl.signal,
       })
     } catch (e) {
-      if (e.name === 'AbortError') throw e
+      if (timedOut) {
+        lastErr = new AIError('timeout', `Gemini не відповів за ${TIMEOUT / 1000} с (${model}). Спробуй ще раз.`)
+        if (++slow >= 2) break
+        continue
+      }
+      if (signal?.aborted || e.name === 'AbortError') throw e
       throw new AIError('network', 'Немає зв\'язку з Gemini. Перевір інтернет.')
+    } finally {
+      clearTimeout(timer)
     }
     if (!res.ok) {
       const text = await res.clone().text().catch(() => '')
