@@ -33,6 +33,16 @@ jobs:
           npm run build
           npx cap sync android
 
+      - name: Сайт для ноутбука й iPhone — гілка gh-pages
+        run: |
+          mkdir site && cp -r dist/. site/ && touch site/.nojekyll
+          cd site
+          git init -q -b gh-pages
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -q -m "site 1.0.${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
       - name: APK
         working-directory: android
         run: |
@@ -57,16 +67,6 @@ jobs:
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ota
           cd ..
           cat ota.json
-
-      - name: Сайт для ноутбука й iPhone — гілка gh-pages
-        run: |
-          mkdir site && cp -r dist/. site/ && touch site/.nojekyll
-          cd site
-          git init -q -b gh-pages
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add . && git commit -q -m "site 1.0.${{ github.run_number }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
 
       - name: Прибрати старий web.zip з релізу
         env:
