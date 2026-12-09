@@ -4,6 +4,7 @@ import { formatDate, countdown, nextOccurrence, addDays } from './time.js'
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 const TIMEOUT = 60000
+const IDLE = 75000
 // Запасний список. Основний — живий перелік моделей з API (discover), бо Google регулярно вимикає старі.
 export const MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest']
 
@@ -105,12 +106,13 @@ function skippable(status, text) {
 }
 
 // Спільний цикл: перебирає моделі, поки якась не відповість
-async function request(method, body, signal) {
+async function request(method, body, signal, exclude = new Set()) {
   const key = await getSetting('aiKey')
   if (!key) throw new AIError('nokey', 'Потрібен ключ Gemini API')
   const preferred = await getSetting('aiModel', '')
   const live = await discover(key)
-  const order = [...new Set([preferred, ...live, ...MODELS].filter(Boolean))]
+  // спершу остання робоча, далі перевірені стабільні, далі решта живого переліку (свіжі моделі часто перевантажені)
+  const order = [...new Set([preferred, ...live.filter((m) => MODELS.includes(m)), ...live, ...MODELS].filter(Boolean))].filter((m) => !exclude.has(m))
   if (globalThis.navigator?.onLine === false) throw new AIError('network', 'Телефон зараз без інтернету.')
   let lastErr
   let slow = 0
@@ -178,12 +180,22 @@ export async function generateJSON({ system, prompt, schema, temperature = 0.9, 
     generationConfig: { temperature, responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 8192 },
     think,
   }
-  const { res } = await request('generateContent', body, signal)
-  const json = await res.json()
-  if (json.promptFeedback?.blockReason) throw new AIError('blocked', 'Gemini відмовився розбирати цей текст. Переформулюй.')
-  const text = (json.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('')
+  // Потоком: заголовки приходять одразу, а «завис» рахуємо по тиші між шматками, а не по всій тривалості
+  const exclude = new Set()
+  let text = ''
+  for (let attempt = 0; ; attempt++) {
+    const { res, model } = await request('streamGenerateContent?alt=sse', body, signal, exclude)
+    try {
+      text = await readSSE(res, null, IDLE)
+      break
+    } catch (e) {
+      if (e.code !== 'timeout' || attempt >= 2) throw e
+      exclude.add(model)
+      if ((await getSetting('aiModel', '')) === model) await setSetting('aiModel', '')
+    }
+  }
   try {
-    return JSON.parse(text.replace(/^```json\s*|```$/g, ''))
+    return JSON.parse(text.trim().replace(/^```json\s*|```$/g, ''))
   } catch {
     throw new AIError('parse', 'Gemini повернув щось нечитабельне. Спробуй ще раз.')
   }
@@ -203,13 +215,24 @@ async function toError(res, model) {
   return new AIError('other', `Помилка Gemini${detail}`)
 }
 
-async function readSSE(res, onDelta) {
+async function readSSE(res, onDelta, idle = IDLE) {
   const reader = res.body.getReader()
   const dec = new TextDecoder()
   let buf = ''
   let full = ''
   for (;;) {
-    const { value, done } = await reader.read()
+    let timer
+    const stall = new Promise((_, rej) => { timer = setTimeout(() => rej(new AIError('timeout', `Gemini замовк на ${idle / 1000} с. Спробуй ще раз.`)), idle) })
+    let r
+    try {
+      r = await Promise.race([reader.read(), stall])
+    } catch (e) {
+      reader.cancel().catch(() => {})
+      throw e
+    } finally {
+      clearTimeout(timer)
+    }
+    const { value, done } = r
     if (done) break
     buf += dec.decode(value, { stream: true })
     let i
